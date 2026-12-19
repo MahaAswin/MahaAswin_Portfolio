@@ -13,7 +13,7 @@ export const skillCategories: SkillCategory[] = [
   {
     title: "Languages",
     skills: [
-      { name: "Java", slug: "java", icon: "/icons/java.png" },
+      { name: "Java", slug: "java", icon: "/icons/java.svg" },
       { name: "C++", slug: "cplusplus" },
       { name: "Python", slug: "python" },
       { name: "JavaScript", slug: "javascript" },
@@ -31,9 +31,9 @@ export const skillCategories: SkillCategory[] = [
   {
     title: "Backend",
     skills: [
+      { name: "Spring Boot", slug: "springboot" },
       { name: "Node.js", slug: "nodedotjs" },
       { name: "Express.js", slug: "express" },
-      { name: "Spring Boot", slug: "springboot" },
       { name: "FastAPI", slug: "fastapi" },
     ],
   },

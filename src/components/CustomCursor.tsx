@@ -43,7 +43,7 @@ const CustomCursor = () => {
         className="fixed top-0 left-0 w-8 h-8 border border-primary/30 rounded-full pointer-events-none z-[9998]"
         animate={{
           scale: isPointer ? 1.5 : 1,
-          borderColor: isPointer ? "rgba(0, 212, 255, 0.6)" : "rgba(0, 212, 255, 0.3)",
+          borderColor: isPointer ? "hsla(var(--primary) / 0.6)" : "hsla(var(--primary) / 0.3)",
         }}
         style={{
           x: cursorX,

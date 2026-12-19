@@ -1,9 +1,8 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, useScroll, useMotionValueEvent } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { Github, Globe, Play, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { projects, Project } from "@/data/projects";
 import ProjectModal from "./ProjectModal";
-import { useTheme } from "next-themes";
 
 const ProjectsSection = () => {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -23,15 +22,41 @@ const ProjectsSection = () => {
     setIsModalOpen(true);
   };
 
+  const scrollToProject = (targetIndex: number) => {
+    const clamped = Math.max(0, Math.min(projects.length - 1, targetIndex));
+    const section = sectionRef.current;
+    if (!section) {
+      setActiveIndex(clamped);
+      return;
+    }
+
+    const scrollableDistance = section.offsetHeight - window.innerHeight;
+    if (scrollableDistance <= 0) {
+      setActiveIndex(clamped);
+      return;
+    }
+
+    const sectionTop = section.getBoundingClientRect().top + window.scrollY;
+    const targetProgress =
+      clamped === 0
+        ? 0.02
+        : clamped === projects.length - 1
+        ? 0.92
+        : (clamped + 0.5) / projects.length;
+
+    const targetScrollY = sectionTop + targetProgress * scrollableDistance;
+    window.scrollTo({ top: targetScrollY, behavior: "smooth" });
+  };
+
   const handleNext = () => {
     if (activeIndex < projects.length - 1) {
-      setActiveIndex((prev) => prev + 1);
+      scrollToProject(activeIndex + 1);
     }
   };
 
   const handlePrev = () => {
     if (activeIndex > 0) {
-      setActiveIndex((prev) => prev - 1);
+      scrollToProject(activeIndex - 1);
     }
   };
 
@@ -52,12 +77,12 @@ const ProjectsSection = () => {
       if (e.key === "ArrowRight") {
         if (activeIndex < projects.length - 1) {
           e.preventDefault();
-          setActiveIndex((prev) => prev + 1);
+          scrollToProject(activeIndex + 1);
         }
       } else if (e.key === "ArrowLeft") {
         if (activeIndex > 0) {
           e.preventDefault();
-          setActiveIndex((prev) => prev - 1);
+          scrollToProject(activeIndex - 1);
         }
       }
     };
@@ -68,68 +93,30 @@ const ProjectsSection = () => {
     };
   }, [activeIndex]);
 
-  // Trackpad/Mouse-wheel scroll-pinning logic (bi-directional scroll locking)
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+  // Sticky scroll-driven progression: pin the viewport until all projects are scrolled through
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end end"],
+  });
 
-    let lastTime = 0;
-
-    const onWheel = (e: WheelEvent) => {
-      const rect = section.getBoundingClientRect();
-      // Section is completely in the screen if it fills the viewport (with a 50px tolerance)
-      const isCompletelyInScreen = rect.top <= 50 && rect.bottom >= window.innerHeight - 50;
-
-      if (!isCompletelyInScreen) {
-        // Let natural page scroll happen so the section can scroll into full view
-        return;
-      }
-
-      const now = Date.now();
-      const deltaY = e.deltaY;
-      if (Math.abs(deltaY) < 35) return; // Ignore slight scroll shifts
-
-      if (deltaY > 0) {
-        // Scrolling Down:
-        // Lock page scroll and step to next card ONLY if we haven't reached the last project
-        if (activeIndex < projects.length - 1) {
-          e.preventDefault();
-          if (now - lastTime > 800) {
-            setActiveIndex((prev) => prev + 1);
-            lastTime = now;
-          }
-        }
-        // If we are at the last project, let scroll bubble to scroll past to Achievements
-      } else {
-        // Scrolling Up:
-        // Lock page scroll and step to previous card ONLY if we haven't reached the first project (01)
-        if (activeIndex > 0) {
-          e.preventDefault();
-          if (now - lastTime > 800) {
-            setActiveIndex((prev) => prev - 1);
-            lastTime = now;
-          }
-        }
-        // If we are at the first project, let scroll bubble to scroll past up to Skills
-      }
-    };
-
-    section.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      section.removeEventListener("wheel", onWheel);
-    };
-  }, [activeIndex]);
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    const nextIndex = Math.min(
+      projects.length - 1,
+      Math.max(0, Math.floor(latest * projects.length))
+    );
+    setActiveIndex((prev) => (prev === nextIndex ? prev : nextIndex));
+  });
 
   // Touch & drag gestures
-  const handleDragEnd = (event: any, info: any) => {
+  const handleDragEnd = (_event: any, info: any) => {
     const swipeThreshold = 50;
     if (info.offset.x < -swipeThreshold) {
       if (activeIndex < projects.length - 1) {
-        setActiveIndex((prev) => prev + 1);
+        scrollToProject(activeIndex + 1);
       }
     } else if (info.offset.x > swipeThreshold) {
       if (activeIndex > 0) {
-        setActiveIndex((prev) => prev - 1);
+        scrollToProject(activeIndex - 1);
       }
     }
   };
@@ -143,13 +130,15 @@ const ProjectsSection = () => {
     <section 
       ref={sectionRef}
       id="projects" 
-      className="section-padding bg-background relative overflow-hidden min-h-screen flex flex-col justify-between"
+      style={{ height: `${projects.length * 100}vh` }}
+      className="bg-background relative overflow-x-clip"
     >
-      {/* Background Neon Decor Glows */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
-      
-      <div className="max-w-7xl w-full mx-auto px-6 relative z-10 flex flex-col justify-between flex-1 gap-12">
+      <div className="sticky top-0 h-[100dvh] w-full overflow-hidden flex flex-col justify-between pt-20 md:pt-24 pb-6 md:pb-10">
+        {/* Background Neon Decor Glows */}
+        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+        
+        <div className="max-w-7xl w-full mx-auto px-6 relative z-10 flex flex-col justify-between flex-1 gap-4 md:gap-6">
         {/* Header Row */}
         <div className="flex items-end justify-between w-full">
           <motion.div
@@ -213,7 +202,7 @@ const ProjectsSection = () => {
                   key={project.id}
                   onClick={() => {
                     if (!isActive) {
-                      setActiveIndex(idx);
+                      scrollToProject(idx);
                     }
                   }}
                   animate={{
@@ -265,7 +254,7 @@ const ProjectsSection = () => {
                             href={project.liveUrl || project.demoUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 px-3.5 py-2 bg-primary text-primary-foreground font-black uppercase tracking-widest text-[9px] rounded-lg hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-[0_5px_15px_rgba(255,193,7,0.15)]"
+                            className="flex items-center gap-2 px-3.5 py-2 bg-primary text-primary-foreground font-black uppercase tracking-widest text-[9px] rounded-lg hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-[0_5px_15px_hsla(var(--primary)/0.25)]"
                           >
                             <Globe size={12} />
                             Visit Live Site
@@ -342,7 +331,7 @@ const ProjectsSection = () => {
           {projects.map((_, idx) => (
             <button
               key={idx}
-              onClick={() => setActiveIndex(idx)}
+              onClick={() => scrollToProject(idx)}
               className="py-2 focus:outline-none"
               title={`View project ${idx + 1}`}
             >
@@ -355,6 +344,7 @@ const ProjectsSection = () => {
               />
             </button>
           ))}
+        </div>
         </div>
       </div>
 
